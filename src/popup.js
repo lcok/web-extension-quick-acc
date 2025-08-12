@@ -1,6 +1,7 @@
 'use strict';
 
 import './popup.css';
+import './serviceManager.js';
 
 (function () {
 
@@ -11,31 +12,71 @@ import './popup.css';
 	// 输入的值
 	let inputValue = "";
 
+	// 当前选择的服务
+	let currentService = null;
+	let services = [];
+	let radioButtons = [];
+	let selectedIndex = 0;
 
 	const createTabBtn = document.getElementById('create-new-tab-btn');
 	createTabBtn.addEventListener('click', serviceHandler);
 
+	// 动态生成服务选项
+	async function generateServiceOptions() {
+		const serviceContainer = document.querySelector('.custom-radio-con');
+		serviceContainer.innerHTML = ''; // 清空现有内容
 
-	//  选择的服务
-	let service = "/#/overview/";
+		services = await window.ServiceManager.getServices();
+		const defaultService = await window.ServiceManager.getDefaultService();
+		currentService = defaultService;
 
-	const serviceCheckboxes = document.querySelectorAll('.serv');
-	serviceCheckboxes.forEach(function (checkbox) {
-		checkbox.addEventListener('click', updateSelectedServices);
-	});
+		services.forEach((service, index) => {
+			const radioDiv = document.createElement('div');
+			radioDiv.className = 'custom-radio';
+			if (service.isDefault) {
+				radioDiv.classList.add('selected');
+			}
+
+			const radioInput = document.createElement('input');
+			radioInput.type = 'radio';
+			radioInput.className = 'serv';
+			radioInput.id = service.id;
+			radioInput.name = 'choice';
+			radioInput.value = service.value;
+			radioInput.checked = service.isDefault;
+
+			const label = document.createElement('label');
+			label.htmlFor = service.id;
+			label.textContent = service.name;
+
+			radioDiv.appendChild(radioInput);
+			radioDiv.appendChild(label);
+			serviceContainer.appendChild(radioDiv);
+
+			// 添加事件监听
+			radioDiv.addEventListener('click', () => updateSelectedService(service, index));
+		});
+
+		// 更新radioButtons引用
+		radioButtons = document.querySelectorAll('input[type="radio"]');
+		setupKeyboardNavigation();
+	}
 
 	// 更新已选服务的函数
-	function updateSelectedServices() {
-		const selectedServices = Array.from(serviceCheckboxes)
-			.filter(checkbox => checkbox.checked)
-			.map(checkbox => checkbox.value);
-
-		if (selectedServices.length == 1) {
-			service = selectedServices[0];
-			console.log("已选择服务: " + service)
-		} else {
-			console.log('没有选中的服务,或选择了多个服务,异常!!')
-		}
+	function updateSelectedService(service, index) {
+		currentService = service;
+		selectedIndex = index;
+		
+		// 更新选中状态的样式
+		const serviceItems = document.querySelectorAll('.custom-radio');
+		serviceItems.forEach(item => item.classList.remove('selected'));
+		// 注意：这里我们假设event.target就是.radioDiv元素
+		event.target.classList.add('selected');
+		
+		// 滚动到选中的服务项
+		event.target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+		
+		console.log("已选择服务: " + service.name + " (" + service.value + ")");
 	}
 
 
@@ -66,7 +107,11 @@ import './popup.css';
 			console.log('没有输入')
 			return;
 		}
-		if (service.startsWith("special")){
+		if (!currentService) {
+			console.log('没有选择服务');
+			return;
+		}
+		if (currentService.type === "special"){
 			handleSpecialService();
 		} else {
 			handleNormalService();
@@ -76,18 +121,18 @@ import './popup.css';
 	// 计算和打开新标签
 	function handleNormalService(){
 		const fIp = processIp(inputValue);
-		const finalUrl = "http://" + fIp + service;
+		const finalUrl = "http://" + fIp + currentService.value;
 		openNewTabl(finalUrl);
 	}
 
 	// 特殊service处理
 	function handleSpecialService(){
-		switch (service){
+		switch (currentService.value){
 			case "special_replace_host":
 				specialReplaceActiveTabHost();
 				break
 			default:
-				console.log("unknown service: "+ service);
+				console.log("unknown service: "+ currentService.value);
 		}
 	}
 
@@ -205,7 +250,14 @@ import './popup.css';
 
 
 
-	function hanlerDomLoaded() {
+	async function hanlerDomLoaded() {
+		// 执行数据迁移
+		await window.ServiceManager.migrateFromHardcoded();
+		
+		// 生成服务选项
+		await generateServiceOptions();
+		
+		// 恢复IP值并聚焦
 		restoreIpValue();
 		inputField.focus();
 	}
@@ -214,32 +266,39 @@ import './popup.css';
 
 
 
-	// 上下键,更改服务
-
-	const radioButtons = document.querySelectorAll('input[type="radio"]');
-	let selectedIndex = 0; // 记录当前选中的单选框索引
-
-	// 添加单选框的单击事件监听器
-	radioButtons.forEach(function (radioButton, index) {
-		radioButton.addEventListener('click', function () {
-			selectedIndex = index; // 单选框被点击时更新选中索引
+	// 设置键盘导航
+	function setupKeyboardNavigation() {
+		// 添加键盘事件监听器，监听上下箭头键
+		document.addEventListener('keydown', function (event) {
+			if (event.key === "ArrowUp" && selectedIndex > 0) {
+				// 上箭头键，并且不是第一个单选框
+				selectedIndex--;
+				radioButtons[selectedIndex].click(); // 模拟单击事件
+				event.preventDefault(); // 防止浏览器滚动
+				
+				// 更新选中状态的样式
+				const serviceItems = document.querySelectorAll('.custom-radio');
+				serviceItems.forEach(item => item.classList.remove('selected'));
+				serviceItems[selectedIndex].classList.add('selected');
+				
+				// 滚动到选中的服务项
+				serviceItems[selectedIndex].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+			} else if (event.key === "ArrowDown" && selectedIndex < radioButtons.length - 1) {
+				// 下箭头键，并且不是最后一个单选框
+				selectedIndex++;
+				radioButtons[selectedIndex].click(); // 模拟单击事件
+				event.preventDefault(); // 防止浏览器滚动
+				
+				// 更新选中状态的样式
+				const serviceItems = document.querySelectorAll('.custom-radio');
+				serviceItems.forEach(item => item.classList.remove('selected'));
+				serviceItems[selectedIndex].classList.add('selected');
+				
+				// 滚动到选中的服务项
+				serviceItems[selectedIndex].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+			}
 		});
-	});
-
-	// 添加键盘事件监听器，监听上下箭头键
-	document.addEventListener('keydown', function (event) {
-		if (event.key === "ArrowUp" && selectedIndex > 0) {
-			// 上箭头键，并且不是第一个单选框
-			selectedIndex--;
-			radioButtons[selectedIndex].click(); // 模拟单击事件
-			event.preventDefault(); // 防止浏览器滚动
-		} else if (event.key === "ArrowDown" && selectedIndex < radioButtons.length - 1) {
-			// 下箭头键，并且不是最后一个单选框
-			selectedIndex++;
-			radioButtons[selectedIndex].click(); // 模拟单击事件
-			event.preventDefault(); // 防止浏览器滚动
-		}
-	});
+	}
 
 
 
@@ -251,6 +310,11 @@ import './popup.css';
 	// 跳转到源码仓库
 	document.getElementById("sourceCodeBtn").addEventListener("click", function (event) {
 		chrome.tabs.create({ url: 'https://github.com/lcok/web-extension-quick-acc' });
+	});
+
+	// 打开设置页面
+	document.getElementById("settingsBtn").addEventListener("click", function (event) {
+		chrome.tabs.create({ url: chrome.runtime.getURL('settings.html') });
 	});
 
 
