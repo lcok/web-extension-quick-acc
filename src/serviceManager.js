@@ -17,48 +17,6 @@ class ServiceManager {
         type: "normal",
         isDefault: true,
         order: 0
-      },
-      {
-        id: "replace_host",
-        name: "替换Host",
-        value: "special_replace_host",
-        type: "special",
-        order: 1
-      },
-      {
-        id: "shark",
-        name: "Shark",
-        value: ":1111/",
-        type: "normal",
-        order: 2
-      },
-      {
-        id: "yarn_running",
-        name: "Yarn(Running)",
-        value: ":8089/cluster/apps/RUNNING",
-        type: "normal",
-        order: 3
-      },
-      {
-        id: "yarn",
-        name: "Yarn",
-        value: ":8089/",
-        type: "normal",
-        order: 4
-      },
-      {
-        id: "rnacos",
-        name: "rnacos",
-        value: ":10848/rnacos",
-        type: "normal",
-        order: 5
-      },
-      {
-        id: "nacos",
-        name: "Nacos",
-        value: ":8848/nacos",
-        type: "normal",
-        order: 6
       }
     ];
   }
@@ -198,24 +156,6 @@ class ServiceManager {
     }
     
     return errors;
-  }
-
-  // 数据迁移 - 从硬编码版本迁移到可配置版本
-  async migrateFromHardcoded() {
-    return new Promise((resolve) => {
-      chrome.storage.sync.get([this.STORAGE_KEY], (result) => {
-        if (!result[this.STORAGE_KEY]) {
-          // 没有配置数据，执行迁移
-          const defaultServices = this.getDefaultServices();
-          this.saveServices(defaultServices).then(() => {
-            console.log('服务配置已从硬编码版本迁移');
-            resolve(true);
-          });
-        } else {
-          resolve(false);
-        }
-      });
-    });
   }
 }
 

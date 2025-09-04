@@ -54,7 +54,7 @@ import './serviceManager.js';
 			serviceContainer.appendChild(radioDiv);
 
 			// 添加事件监听
-			radioDiv.addEventListener('click', () => updateSelectedService(service, index));
+			radioDiv.addEventListener('click', (event) => updateSelectedService(service, index, event));
 		});
 
 		// 更新radioButtons引用
@@ -63,18 +63,20 @@ import './serviceManager.js';
 	}
 
 	// 更新已选服务的函数
-	function updateSelectedService(service, index) {
+	function updateSelectedService(service, index, event) {
 		currentService = service;
 		selectedIndex = index;
 		
 		// 更新选中状态的样式
 		const serviceItems = document.querySelectorAll('.custom-radio');
 		serviceItems.forEach(item => item.classList.remove('selected'));
-		// 注意：这里我们假设event.target就是.radioDiv元素
-		event.target.classList.add('selected');
+		
+		// 找到正确的服务项元素并添加选中样式
+		const targetElement = event.currentTarget;
+		targetElement.classList.add('selected');
 		
 		// 滚动到选中的服务项
-		event.target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+		targetElement.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 		
 		console.log("已选择服务: " + service.name + " (" + service.value + ")");
 	}
@@ -251,9 +253,6 @@ import './serviceManager.js';
 
 
 	async function hanlerDomLoaded() {
-		// 执行数据迁移
-		await window.ServiceManager.migrateFromHardcoded();
-		
 		// 生成服务选项
 		await generateServiceOptions();
 		
@@ -270,9 +269,9 @@ import './serviceManager.js';
 	function setupKeyboardNavigation() {
 		// 添加键盘事件监听器，监听上下箭头键
 		document.addEventListener('keydown', function (event) {
-			if (event.key === "ArrowUp" && selectedIndex > 0) {
-				// 上箭头键，并且不是第一个单选框
-				selectedIndex--;
+			if (event.key === "ArrowUp") {
+				// 上箭头键
+				selectedIndex = ( selectedIndex - 1 + radioButtons.length ) % radioButtons.length;
 				radioButtons[selectedIndex].click(); // 模拟单击事件
 				event.preventDefault(); // 防止浏览器滚动
 				
@@ -283,9 +282,9 @@ import './serviceManager.js';
 				
 				// 滚动到选中的服务项
 				serviceItems[selectedIndex].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-			} else if (event.key === "ArrowDown" && selectedIndex < radioButtons.length - 1) {
-				// 下箭头键，并且不是最后一个单选框
-				selectedIndex++;
+			} else if (event.key === "ArrowDown") {
+				// 下箭头键
+				selectedIndex = ( selectedIndex + 1 ) % radioButtons.length;
 				radioButtons[selectedIndex].click(); // 模拟单击事件
 				event.preventDefault(); // 防止浏览器滚动
 				
