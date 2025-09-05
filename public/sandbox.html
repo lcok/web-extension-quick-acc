@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Custom Function Sandbox</title>
+</head>
+<body>
+<script>
+// 沙箱页面用于安全执行用户自定义代码
+window.addEventListener('message', function(event) {
+    try {
+        const { customServiceCode, processedIp, tools, currentInfo, messageId } = event.data;
+        
+        // 重建tools对象（因为函数不能通过postMessage传递）
+        const rebuiltTools = {
+            buildUrl: function(options) {
+                const {
+                    protocol = 'http',
+                    ip,
+                    port,
+                    path = '/',
+                    search = '',
+                    hash = ''
+                } = options;
+
+                if (!ip) {
+                    throw new Error('buildUrl requires ip parameter');
+                }
+
+                let url = `${protocol}://${ip}`;
+                
+                if (port) {
+                    url += `:${port}`;
+                }
+                
+                url += path;
+                
+                if (search) {
+                    url += search;
+                }
+                
+                if (hash) {
+                    url += hash;
+                }
+                
+                return url;
+            }
+        };
+
+        // 构建并执行用户的自定义函数
+        const fullCode = `
+            ${customServiceCode}
+            
+            // 如果定义了customService函数，则调用它
+            if (typeof customService === 'function') {
+                return customService(ip, tools, currentInfo);
+            } else {
+                throw new Error('未找到 customService 函数定义');
+            }
+        `;
+
+        // 在沙箱中执行自定义代码（这里可以使用eval因为是沙箱页面）
+        const func = new Function('ip', 'tools', 'currentInfo', fullCode);
+        const result = func(processedIp, rebuiltTools, currentInfo);
+        
+        // 发送成功结果
+        parent.postMessage({
+            messageId: messageId,
+            success: true,
+            result: result
+        }, '*');
+        
+    } catch (error) {
+        // 发送错误结果
+        parent.postMessage({
+            messageId: messageId,
+            success: false,
+            error: error.message
+        }, '*');
+    }
+});
+</script>
+</body>
+</html>

@@ -14,6 +14,8 @@
   const serviceName = document.getElementById('serviceName');
   const serviceType = document.getElementById('serviceType');
   const serviceValue = document.getElementById('serviceValue');
+  const customFunction = document.getElementById('customFunction');
+  const serviceValueLabel = document.getElementById('serviceValueLabel');
 
   // 初始化
   document.addEventListener('DOMContentLoaded', init);
@@ -32,6 +34,7 @@
     // 表单字段验证
     serviceName.addEventListener('input', validateForm);
     serviceValue.addEventListener('input', validateForm);
+    customFunction.addEventListener('input', validateForm);
     serviceType.addEventListener('change', updateValuePlaceholder);
   }
 
@@ -67,7 +70,7 @@
         <div class="service-info">
           <div class="service-name">
             ${escapeHtml(service.name)}
-            <span class="service-type ${service.type}">${service.type === 'normal' ? '普通' : '特殊'}</span>
+            <span class="service-type ${service.type}">${service.type === 'normal' ? '普通' : '自定义'}</span>
             ${service.isDefault ? '<span class="default-badge">默认</span>' : ''}
           </div>
           <div class="service-value">${escapeHtml(service.value)}</div>
@@ -207,36 +210,163 @@
   function clearForm() {
     serviceName.value = '';
     serviceValue.value = '';
+    customFunction.value = '';
     serviceType.value = 'normal';
     updateValuePlaceholder();
     validateForm();
   }
 
-  // 更新值输入框的提示文本
+  // 更新值输入框的显示
   function updateValuePlaceholder() {
     const type = serviceType.value;
     if (type === 'normal') {
+      serviceValue.style.display = 'block';
+      customFunction.style.display = 'none';
+      serviceValueLabel.textContent = '服务值';
       serviceValue.placeholder = '例如：/#/overview/ 或 :8080/admin';
     } else {
-      serviceValue.placeholder = '例如：special_replace_host';
+      serviceValue.style.display = 'none';
+      customFunction.style.display = 'block';
+      serviceValueLabel.textContent = '自定义js函数';
+      customFunction.placeholder = `// 新的自定义函数格式 - 更安全、更简单
+// 函数参数：
+// - ip: 处理后的IP地址字符串
+// - tools: 工具函数对象，包含 tools.buildUrl() 等方法
+// - currentInfo: 当前标签页信息对象
+//
+// 必须返回包含 url 和 newTab 字段的对象
+
+function customService(ip, tools, currentInfo) {
+    // 示例1：构建管理后台URL
+    const adminUrl = tools.buildUrl({ ip: ip, path: "/admin" });
+    
+    return {
+        url: adminUrl,
+        newTab: true  // 在新标签页打开
+    };
+}
+
+// 示例2：当前页面主机名替换（保持路径和参数）
+function customService(ip, tools, currentInfo) {
+    const newUrl = currentInfo.protocol + "//" + ip + 
+                  (currentInfo.port ? ":" + currentInfo.port : "") +
+                  currentInfo.pathname + currentInfo.search + currentInfo.hash;
+    
+    return {
+        url: newUrl,
+        newTab: false  // 在当前标签页替换
+    };
+}
+
+// 示例3：动态端口服务
+function customService(ip, tools, currentInfo) {
+    const port = ip.endsWith('.124') ? 8080 : 9090;
+    
+    return {
+        url: tools.buildUrl({ 
+            protocol: "https", 
+            ip: ip, 
+            port: port, 
+            path: "/dashboard" 
+        }),
+        newTab: true
+    };
+}`;
+    }
+  }
+
+  // 验证自定义代码
+  function validateCustomCode(code) {
+    try {
+      // 基础验证
+      if (!code || code.trim() === '') {
+        return { valid: false, message: "请输入自定义函数代码" };
+      }
+      
+      // 检查是否包含函数定义
+      if (!code.includes('function customService')) {
+        return { valid: false, message: "代码必须包含 'function customService(ip, tools, currentInfo)' 函数定义" };
+      }
+      
+      // 检查是否包含return语句
+      if (!code.includes('return')) {
+        return { valid: false, message: "函数必须包含return语句，返回包含url和newTab字段的对象" };
+      }
+      
+      // 检查基本的括号匹配
+      const openBraces = (code.match(/\{/g) || []).length;
+      const closeBraces = (code.match(/\}/g) || []).length;
+      if (openBraces !== closeBraces) {
+        return { valid: false, message: "语法错误: 大括号不匹配" };
+      }
+      
+      // 检查基本的圆括号匹配
+      const openParens = (code.match(/\(/g) || []).length;
+      const closeParens = (code.match(/\)/g) || []).length;
+      if (openParens !== closeParens) {
+        return { valid: false, message: "语法错误: 圆括号不匹配" };
+      }
+      
+      // 检查是否包含必要的结构
+      const functionPattern = /function\s+customService\s*\(\s*ip\s*,\s*tools\s*,\s*currentInfo\s*\)/;
+      if (!functionPattern.test(code.replace(/\s+/g, ' '))) {
+        return { valid: false, message: "函数签名不正确，应为: function customService(ip, tools, currentInfo)" };
+      }
+      
+      return { valid: true, message: "代码验证通过" };
+    } catch (error) {
+      return { valid: false, message: "验证错误: " + error.message };
     }
   }
 
   // 验证表单
   function validateForm() {
-    const isValid = serviceName.value.trim() !== '' && serviceValue.value.trim() !== '';
+    const type = serviceType.value;
+    const nameValid = serviceName.value.trim() !== '';
+    let valueValid = false;
+    
+    if (type === 'normal') {
+      valueValid = serviceValue.value.trim() !== '';
+    } else {
+      const code = customFunction.value.trim();
+      if (code !== '') {
+        const validation = validateCustomCode(code);
+        valueValid = validation.valid;
+        
+        if (!validation.valid) {
+          console.warn('自定义代码验证失败:', validation.message);
+        }
+      }
+    }
+    
+    const isValid = nameValid && valueValid;
     saveServiceBtn.disabled = !isValid;
   }
 
   // 保存服务
   async function saveService() {
     const name = serviceName.value.trim();
-    const value = serviceValue.value.trim();
     const type = serviceType.value;
+    let value;
+    
+    if (type === 'normal') {
+      value = serviceValue.value.trim();
+    } else {
+      value = customFunction.value.trim();
+    }
 
     if (!name || !value) {
       showToast('请填写完整的服务信息', 'error');
       return;
+    }
+
+    // 对于自定义服务，进行额外验证
+    if (type === 'custom') {
+      const validation = validateCustomCode(value);
+      if (!validation.valid) {
+        showToast(`自定义代码验证失败: ${validation.message}`, 'error');
+        return;
+      }
     }
 
     // 验证服务数据
@@ -273,8 +403,13 @@
 
     editingServiceId = serviceId;
     serviceName.value = service.name;
-    serviceValue.value = service.value;
     serviceType.value = service.type;
+    
+    if (service.type === 'normal') {
+      serviceValue.value = service.value;
+    } else {
+      customFunction.value = service.value;
+    }
     
     updateValuePlaceholder();
     validateForm();

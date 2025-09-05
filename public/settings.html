@@ -148,7 +148,7 @@
       color: #1976d2;
     }
 
-    .service-type.special {
+    .service-type.custom {
       background-color: #fff3e0;
       color: #f57c00;
     }
@@ -424,13 +424,14 @@
               <label for="serviceType">服务类型</label>
               <select id="serviceType" class="form-control">
                 <option value="normal">普通服务</option>
-                <option value="special">特殊服务</option>
+                <option value="custom">自定义服务</option>
               </select>
             </div>
           </div>
           <div class="form-group">
-            <label for="serviceValue">服务值</label>
+            <label for="serviceValue" id="serviceValueLabel">服务值</label>
             <input type="text" id="serviceValue" class="form-control" placeholder="例如：/#/overview/ 或 :8080/admin">
+            <textarea id="customFunction" class="form-control" rows="6" placeholder="请输入自定义js代码..." style="display: none; font-family: monospace; font-size: 12px; resize: vertical;"></textarea>
           </div>
           <div class="form-actions">
             <button id="cancelAddBtn" class="btn btn-secondary">取消</button>
@@ -448,7 +449,7 @@
           <li>拖拽服务项左侧的 <span class="drag-handle" style="margin:0;">⋮⋮</span> 图标可以调整服务顺序</li>
           <li>点击 "设为默认" 可以设置默认选中的服务</li>
           <li>普通服务：会拼接 <code style="background-color:#e6e6e6; padding: 2px 4px; border-radius: 3px;">http://IP + 服务值</code></li>
-          <li>特殊服务：执行特定功能，如 <code style="background-color:#e6e6e6; padding: 2px 4px; border-radius: 3px;">替换当前页面host</code></li>
+          <li>自定义服务：执行自定义js函数，可实现复杂功能</li>
         </ul>
       </div>
     </div>

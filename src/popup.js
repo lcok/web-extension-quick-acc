@@ -113,8 +113,8 @@ import './serviceManager.js';
 			console.log('没有选择服务');
 			return;
 		}
-		if (currentService.type === "special"){
-			handleSpecialService();
+		if (currentService.type === "custom"){
+			handleCustomService();
 		} else {
 			handleNormalService();
 		}
@@ -127,43 +127,200 @@ import './serviceManager.js';
 		openNewTabl(finalUrl);
 	}
 
-	// 特殊service处理
-	function handleSpecialService(){
-		switch (currentService.value){
-			case "special_replace_host":
-				specialReplaceActiveTabHost();
-				break
-			default:
-				console.log("unknown service: "+ currentService.value);
+	// 创建工具函数对象
+	function createToolsObject() {
+		return {
+			buildUrl: function(options) {
+				const {
+					protocol = 'http',
+					ip,
+					port,
+					path = '/',
+					search = '',
+					hash = ''
+				} = options;
+
+				if (!ip) {
+					throw new Error('buildUrl requires ip parameter');
+				}
+
+				let url = `${protocol}://${ip}`;
+				
+				if (port) {
+					url += `:${port}`;
+				}
+				
+				url += path;
+				
+				if (search) {
+					url += search;
+				}
+				
+				if (hash) {
+					url += hash;
+				}
+				
+				return url;
+			}
+		};
+	}
+
+	// 获取当前标签页信息
+	async function getCurrentTabInfo() {
+		return new Promise((resolve) => {
+			chrome.tabs.query({active: true, currentWindow: true}, function(tabs) {
+				if (tabs[0] && tabs[0].url) {
+					try {
+						const url = new URL(tabs[0].url);
+						resolve({
+							protocol: url.protocol,
+							hostname: url.hostname,
+							port: url.port,
+							pathname: url.pathname,
+							search: url.search,
+							hash: url.hash,
+							origin: url.origin,
+							href: url.href
+						});
+					} catch (error) {
+						console.warn('无法解析当前标签页URL:', error);
+						resolve({
+							protocol: 'http:',
+							hostname: '',
+							port: '',
+							pathname: '/',
+							search: '',
+							hash: '',
+							origin: '',
+							href: ''
+						});
+					}
+				} else {
+					// 默认值
+					resolve({
+						protocol: 'http:',
+						hostname: '',
+						port: '',
+						pathname: '/',
+						search: '',
+						hash: '',
+						origin: '',
+						href: ''
+					});
+				}
+			});
+		});
+	}
+
+	// 验证自定义服务返回结果
+	function validateResult(result) {
+		if (!result || typeof result !== 'object') {
+			throw new Error('返回值必须是对象');
+		}
+		
+		if (!result.url || typeof result.url !== 'string') {
+			throw new Error('url字段必须是非空字符串');
+		}
+		
+		if (typeof result.newTab !== 'boolean') {
+			throw new Error('newTab字段必须是布尔值');
+		}
+		
+		// 验证URL格式
+		try {
+			const url = new URL(result.url);
+			if (!['http:', 'https:'].includes(url.protocol)) {
+				throw new Error('URL必须使用HTTP或HTTPS协议');
+			}
+		} catch (e) {
+			throw new Error('无效的URL格式');
+		}
+		
+		return result;
+	}
+
+	// 通过沙箱页面执行自定义函数
+	async function executeCustomFunction(customServiceCode, processedIp, tools, currentInfo) {
+		return new Promise((resolve, reject) => {
+			// 创建隐藏的iframe来加载沙箱页面
+			const iframe = document.createElement('iframe');
+			iframe.src = chrome.runtime.getURL('sandbox.html');
+			iframe.style.display = 'none';
+			
+			const messageId = 'custom-' + Date.now() + Math.random();
+			
+			// 监听沙箱页面的响应
+			const messageListener = (event) => {
+				if (event.data.messageId === messageId) {
+					window.removeEventListener('message', messageListener);
+					document.body.removeChild(iframe);
+					
+					if (event.data.success) {
+						resolve(event.data.result);
+					} else {
+						reject(new Error(event.data.error));
+					}
+				}
+			};
+			
+			window.addEventListener('message', messageListener);
+			
+			iframe.onload = () => {
+				// 向沙箱页面发送执行请求
+				iframe.contentWindow.postMessage({
+					messageId: messageId,
+					customServiceCode: customServiceCode,
+					processedIp: processedIp,
+					tools: tools, // 注意：函数会丢失，在沙箱中重建
+					currentInfo: currentInfo
+				}, '*');
+			};
+			
+			document.body.appendChild(iframe);
+		});
+	}
+
+	// 打开新标签页
+	function openNewTab(url) {
+		chrome.tabs.create({url: url});
+	}
+
+	// 替换当前标签页
+	function replaceCurrentTab(url) {
+		chrome.tabs.update({url: url});
+	}
+
+	// 显示用户友好的错误信息
+	function showUserFriendlyError(message) {
+		alert(`自定义服务执行失败: ${message}`);
+	}
+
+	// 自定义service处理
+	async function handleCustomService(){
+		try {
+			const processedIp = processIp(inputValue);
+			const tools = createToolsObject();
+			const currentInfo = await getCurrentTabInfo();
+			
+			// 执行自定义函数，传入三个参数
+			const result = await executeCustomFunction(currentService.value, processedIp, tools, currentInfo);
+			
+			// 验证返回值
+			const validResult = validateResult(result);
+			
+			// 根据返回值执行导航
+			if (validResult.newTab) {
+				openNewTab(validResult.url);
+			} else {
+				replaceCurrentTab(validResult.url);
+			}
+			
+		} catch (error) {
+			console.error('自定义服务执行失败:', error);
+			showUserFriendlyError(error.message);
 		}
 	}
 
-	// 替换当前tab的url中的host（不包含port）
-	function specialReplaceActiveTabHost(){
-		// 待设置的ip
-		const fIp = processIp(inputValue);
-		// 使用 chrome.tabs.query 获取当前活动标签页
-		chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-		  if (tabs && tabs[0]) {
-			const currentTab = tabs[0];
-			const currentUrl = currentTab.url;
-			// 检查当前 URL 是否是可修改的页面 (避免 chrome://, about:, etc.)
-			// 并且是 http 或 https 协议
-			if (currentUrl && (currentUrl.startsWith('http://') || currentUrl.startsWith('https://'))) {
-			  try {
-				const urlObject = new URL(currentUrl);
-				urlObject.hostname = fIp;
-				const newUrl = urlObject.toString();
-				chrome.tabs.update(currentTab.id, { url: newUrl });
-			  } catch (e) {
-				console.error("Failed to parse or modify URL:", e);
-			  }
-			} else {
-			  console.warn("Cannot change URL for this tab type:", currentUrl);
-			}
-		  }
-		});
-	}
 
 	// 补全ip
 	function processIp(inputString) {

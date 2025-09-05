@@ -17,5 +17,8 @@
     "storage",
     "tabs",
     "activeTab"
-  ]
+  ],
+  "sandbox": {
+    "pages": ["sandbox.html"]
+  }
 }

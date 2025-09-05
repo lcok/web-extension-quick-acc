@@ -151,8 +151,8 @@ class ServiceManager {
       errors.push('服务值不能为空');
     }
     
-    if (!service.type || !['normal', 'special'].includes(service.type)) {
-      errors.push('服务类型必须是 normal 或 special');
+    if (!service.type || !['normal', 'custom'].includes(service.type)) {
+      errors.push('服务类型必须是 normal 或 custom');
     }
     
     return errors;
