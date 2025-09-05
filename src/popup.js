@@ -115,16 +115,33 @@ import './serviceManager.js';
 		}
 		if (currentService.type === "custom"){
 			handleCustomService();
+		} else if (currentService.type === "http") {
+			handleHttpService();
+		} else if (currentService.type === "https") {
+			handleHttpsService();
 		} else {
-			handleNormalService();
+			// Backwards compatibility: treat unknown types as http
+			handleHttpService();
 		}
 	}
 
-	// 计算和打开新标签
-	function handleNormalService(){
+	// 计算和打开新标签 - HTTP服务
+	function handleHttpService(){
 		const fIp = processIp(inputValue);
 		const finalUrl = "http://" + fIp + currentService.value;
 		openNewTabl(finalUrl);
+	}
+
+	// 计算和打开新标签 - HTTPS服务
+	function handleHttpsService(){
+		const fIp = processIp(inputValue);
+		const finalUrl = "https://" + fIp + currentService.value;
+		openNewTabl(finalUrl);
+	}
+
+	// 保留向后兼容的函数名
+	function handleNormalService(){
+		return handleHttpService();
 	}
 
 	// 创建工具函数对象

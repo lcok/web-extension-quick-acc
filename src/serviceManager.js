@@ -13,8 +13,8 @@ class ServiceManager {
       {
         id: "home",
         name: "首页",
-        value: "/#/overview/",
-        type: "normal",
+        value: "/",
+        type: "http",
         isDefault: true,
         order: 0
       }
@@ -151,8 +151,8 @@ class ServiceManager {
       errors.push('服务值不能为空');
     }
     
-    if (!service.type || !['normal', 'custom'].includes(service.type)) {
-      errors.push('服务类型必须是 normal 或 custom');
+    if (!service.type || !['http', 'https', 'custom'].includes(service.type)) {
+      errors.push('服务类型必须是 http, https 或 custom');
     }
     
     return errors;

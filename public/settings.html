@@ -258,6 +258,16 @@
       font-weight: 500;
     }
 
+    .service-type.http {
+      background-color: #e3f2fd;
+      color: #1976d2;
+    }
+
+    .service-type.https {
+      background-color: #e8f5e8;
+      color: #388e3c;
+    }
+
     .service-type.normal {
       background-color: #e3f2fd;
       color: #1976d2;
@@ -538,7 +548,8 @@
             <div class="form-group">
               <label for="serviceType">服务类型</label>
               <select id="serviceType" class="form-control">
-                <option value="normal">普通服务</option>
+                <option value="http">HTTP服务</option>
+                <option value="https">HTTPS服务</option>
                 <option value="custom">自定义服务</option>
               </select>
             </div>
@@ -563,7 +574,8 @@
           <li>点击 "添加服务" 可以新增服务配置</li>
           <li>拖拽服务项左侧的 <span class="drag-handle" style="margin:0;">⋮⋮</span> 图标可以调整服务顺序</li>
           <li>点击 "设为默认" 可以设置默认选中的服务</li>
-          <li>普通服务：会拼接 <code style="background-color:#e6e6e6; padding: 2px 4px; border-radius: 3px;">http://IP + 服务值</code></li>
+          <li>HTTP服务：会拼接 <code style="background-color:#e6e6e6; padding: 2px 4px; border-radius: 3px;">http://IP + 服务值</code></li>
+          <li>HTTPS服务：会拼接 <code style="background-color:#e6e6e6; padding: 2px 4px; border-radius: 3px;">https://IP + 服务值</code></li>
           <li>自定义服务：执行自定义js函数，可实现复杂功能</li>
         </ul>
       </div>

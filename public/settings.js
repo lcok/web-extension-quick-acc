@@ -60,6 +60,22 @@
     });
   }
 
+  // 获取服务类型显示标签
+  function getServiceTypeLabel(type) {
+    switch(type) {
+      case 'http':
+        return 'HTTP';
+      case 'https':
+        return 'HTTPS';
+      case 'custom':
+        return '自定义';
+      case 'normal': // 向后兼容
+        return 'HTTP';
+      default:
+        return 'HTTP';
+    }
+  }
+
   // 加载服务列表
   async function loadServices() {
     try {
@@ -92,7 +108,7 @@
         <div class="service-info">
           <div class="service-name">
             ${escapeHtml(service.name)}
-            <span class="service-type ${service.type}">${service.type === 'normal' ? '普通' : '自定义'}</span>
+            <span class="service-type ${service.type}">${getServiceTypeLabel(service.type)}</span>
             ${service.isDefault ? '<span class="default-badge">默认</span>' : ''}
           </div>
           <div class="service-value ${service.type === 'custom' ? 'custom-function-display' : ''}"
@@ -237,7 +253,7 @@
     serviceName.value = '';
     serviceValue.value = '';
     customFunction.value = '';
-    serviceType.value = 'normal';
+    serviceType.value = 'http';
     updateValuePlaceholder();
     validateForm();
   }
@@ -245,7 +261,7 @@
   // 更新值输入框的显示
   function updateValuePlaceholder() {
     const type = serviceType.value;
-    if (type === 'normal') {
+    if (type === 'http' || type === 'https') {
       serviceValue.style.display = 'block';
       customFunction.style.display = 'none';
       serviceValueLabel.textContent = '服务值';
@@ -351,7 +367,7 @@ function customService(ip, tools, currentInfo) {
     const nameValid = serviceName.value.trim() !== '';
     let valueValid = false;
     
-    if (type === 'normal') {
+    if (type === 'http' || type === 'https') {
       valueValid = serviceValue.value.trim() !== '';
     } else {
       const code = customFunction.value.trim();
@@ -375,7 +391,7 @@ function customService(ip, tools, currentInfo) {
     const type = serviceType.value;
     let value;
     
-    if (type === 'normal') {
+    if (type === 'http' || type === 'https') {
       value = serviceValue.value.trim();
     } else {
       value = customFunction.value.trim();
@@ -431,7 +447,7 @@ function customService(ip, tools, currentInfo) {
     serviceName.value = service.name;
     serviceType.value = service.type;
     
-    if (service.type === 'normal') {
+    if (service.type === 'http' || service.type === 'https' || service.type === 'normal') {
       serviceValue.value = service.value;
     } else {
       customFunction.value = service.value;
