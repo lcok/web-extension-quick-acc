@@ -16,6 +16,10 @@
   const serviceValue = document.getElementById('serviceValue');
   const customFunction = document.getElementById('customFunction');
   const serviceValueLabel = document.getElementById('serviceValueLabel');
+  const codeModal = document.getElementById('codeModal');
+  const closeModal = document.getElementById('closeModal');
+  const codeContent = document.getElementById('codeContent');
+  const copyBtn = document.getElementById('copyBtn');
 
   // 初始化
   document.addEventListener('DOMContentLoaded', init);
@@ -36,6 +40,24 @@
     serviceValue.addEventListener('input', validateForm);
     customFunction.addEventListener('input', validateForm);
     serviceType.addEventListener('change', updateValuePlaceholder);
+    
+    // 模态框事件监听
+    closeModal.addEventListener('click', hideCodeModal);
+    copyBtn.addEventListener('click', copyFunctionCode);
+    
+    // 点击模态框背景关闭
+    codeModal.addEventListener('click', (e) => {
+      if (e.target === codeModal) {
+        hideCodeModal();
+      }
+    });
+    
+    // ESC键关闭模态框
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && codeModal.style.display === 'block') {
+        hideCodeModal();
+      }
+    });
   }
 
   // 加载服务列表
@@ -73,7 +95,10 @@
             <span class="service-type ${service.type}">${service.type === 'normal' ? '普通' : '自定义'}</span>
             ${service.isDefault ? '<span class="default-badge">默认</span>' : ''}
           </div>
-          <div class="service-value">${escapeHtml(service.value)}</div>
+          <div class="service-value ${service.type === 'custom' ? 'custom-function-display' : ''}"
+               ${service.type === 'custom' ? `data-function-code="${escapeHtml(service.value)}"` : ''}>
+            ${service.type === 'custom' ? '自定义函数' : escapeHtml(service.value)}
+          </div>
         </div>
         <div class="service-actions">
           ${!service.isDefault ? `<button class="btn btn-success set-default-btn" data-service-id="${service.id}">设为默认</button>` : ''}
@@ -85,6 +110,7 @@
 
     setupDragAndDrop();
     setupActionButtons();
+    setupCustomFunctionDisplay();
   }
 
   // 设置操作按钮事件监听器
@@ -467,6 +493,62 @@ function customService(ip, tools, currentInfo) {
     setTimeout(() => {
       toast.remove();
     }, 3000);
+  }
+
+  // 设置自定义函数显示点击事件
+  function setupCustomFunctionDisplay() {
+    const customFunctionElements = serviceList.querySelectorAll('.custom-function-display');
+    customFunctionElements.forEach(element => {
+      element.addEventListener('click', (e) => {
+        const functionCode = e.target.dataset.functionCode;
+        if (functionCode) {
+          showCodeModal(functionCode);
+        }
+      });
+    });
+  }
+
+  // 显示代码模态框
+  function showCodeModal(functionCode) {
+    codeContent.textContent = functionCode;
+    codeModal.style.display = 'block';
+    document.body.style.overflow = 'hidden'; // 防止背景滚动
+  }
+
+  // 隐藏代码模态框
+  function hideCodeModal() {
+    codeModal.style.display = 'none';
+    document.body.style.overflow = ''; // 恢复背景滚动
+  }
+
+  // 复制函数代码
+  async function copyFunctionCode() {
+    const code = codeContent.textContent;
+    try {
+      await navigator.clipboard.writeText(code);
+      copyBtn.textContent = '已复制';
+      setTimeout(() => {
+        copyBtn.textContent = '复制';
+      }, 2000);
+      showToast('代码已复制到剪贴板');
+    } catch (error) {
+      // 降级处理：使用传统方法复制
+      const textArea = document.createElement('textarea');
+      textArea.value = code;
+      document.body.appendChild(textArea);
+      textArea.select();
+      try {
+        document.execCommand('copy');
+        showToast('代码已复制到剪贴板');
+        copyBtn.textContent = '已复制';
+        setTimeout(() => {
+          copyBtn.textContent = '复制';
+        }, 2000);
+      } catch (fallbackError) {
+        showToast('复制失败，请手动复制', 'error');
+      }
+      document.body.removeChild(textArea);
+    }
   }
 
   // HTML转义
