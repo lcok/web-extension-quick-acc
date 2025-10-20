@@ -144,44 +144,6 @@ import './serviceManager.js';
 		return handleHttpService();
 	}
 
-	// 创建工具函数对象
-	function createToolsObject() {
-		return {
-			buildUrl: function(options) {
-				const {
-					protocol = 'http',
-					ip,
-					port,
-					path = '/',
-					search = '',
-					hash = ''
-				} = options;
-
-				if (!ip) {
-					throw new Error('buildUrl requires ip parameter');
-				}
-
-				let url = `${protocol}://${ip}`;
-				
-				if (port) {
-					url += `:${port}`;
-				}
-				
-				url += path;
-				
-				if (search) {
-					url += search;
-				}
-				
-				if (hash) {
-					url += hash;
-				}
-				
-				return url;
-			}
-		};
-	}
-
 	// 获取当前标签页信息
 	async function getCurrentTabInfo() {
 		return new Promise((resolve) => {
@@ -257,7 +219,7 @@ import './serviceManager.js';
 	}
 
 	// 通过沙箱页面执行自定义函数
-	async function executeCustomFunction(customServiceCode, processedIp, tools, currentInfo) {
+	async function executeCustomFunction(customServiceCode, processedIp, currentInfo) {
 		return new Promise((resolve, reject) => {
 			// 创建隐藏的iframe来加载沙箱页面
 			const iframe = document.createElement('iframe');
@@ -284,11 +246,12 @@ import './serviceManager.js';
 			
 			iframe.onload = () => {
 				// 向沙箱页面发送执行请求
+				// 注意：不传递 tools 对象，因为函数无法通过 postMessage 传递
+				// 沙箱页面会自己重建 tools 对象
 				iframe.contentWindow.postMessage({
 					messageId: messageId,
 					customServiceCode: customServiceCode,
 					processedIp: processedIp,
-					tools: tools, // 注意：函数会丢失，在沙箱中重建
 					currentInfo: currentInfo
 				}, '*');
 			};
@@ -316,11 +279,10 @@ import './serviceManager.js';
 	async function handleCustomService(){
 		try {
 			const processedIp = processIp(inputValue);
-			const tools = createToolsObject();
 			const currentInfo = await getCurrentTabInfo();
-			
+
 			// 执行自定义函数，传入三个参数
-			const result = await executeCustomFunction(currentService.value, processedIp, tools, currentInfo);
+			const result = await executeCustomFunction(currentService.value, processedIp, currentInfo);
 			
 			// 验证返回值
 			const validResult = validateResult(result);
