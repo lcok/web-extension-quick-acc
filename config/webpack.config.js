@@ -8,8 +8,8 @@ const PATHS = require('./paths');
 // Merge webpack configuration files
 const config = merge(common, {
   entry: {
-    popup: PATHS.src + '/popup.js'
-    // popup: PATHS.src + '/popup.js',
+    popup: PATHS.src + '/popup.js',
+    serviceManager: PATHS.src + '/serviceManager.js'
     // contentScript: PATHS.src + '/contentScript.js',
     // background: PATHS.src + '/background.js',
   },
